@@ -17,15 +17,17 @@ body{padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
 header{padding:14px 16px;background:var(--card);border-bottom:1px solid var(--line);display:flex;align-items:center;gap:10px;font-weight:700;font-size:18px}
 header .sp{flex:1}
 header button{background:none;border:0;color:var(--acc);font-size:15px;padding:4px}
+.subline{font-size:12px;font-weight:400;color:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:60vw}
 input{width:100%;border:1px solid var(--line);background:var(--card);color:var(--text);border-radius:12px;padding:12px 14px;font-size:16px;outline:none}
 .btn{width:100%;border:0;background:var(--acc);color:#fff;border-radius:12px;padding:13px;font-size:16px;font-weight:600}
 .link{background:none;border:0;color:var(--acc);font-size:15px;margin-top:6px}
 #auth{justify-content:center;padding:24px;gap:12px}
 #auth h1{margin:0 0 8px;text-align:center}
 .err{color:#ff6b6b;font-size:14px;min-height:18px;text-align:center}
+.ok{color:#30a46c}
 .list{flex:1;overflow-y:auto}
 .item{padding:12px 16px;border-bottom:1px solid var(--line);display:flex;gap:12px;align-items:center}
-.ava{width:46px;height:46px;border-radius:50%;background:var(--acc);display:flex;align-items:center;justify-content:center;font-weight:700;font-size:19px;flex:none}
+.ava{width:46px;height:46px;border-radius:50%;background:var(--acc);display:flex;align-items:center;justify-content:center;font-weight:700;font-size:19px;flex:none;color:#fff}
 .meta{min-width:0}
 .nm{font-weight:600}
 .last{color:var(--sub);font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -36,6 +38,13 @@ input{width:100%;border:1px solid var(--line);background:var(--card);color:var(-
 .m.me{align-self:flex-end;background:var(--acc)}
 .bar{display:flex;gap:8px;padding:10px;background:var(--card);border-top:1px solid var(--line)}
 .bar button{border:0;background:var(--acc);color:#fff;border-radius:12px;padding:0 18px;font-size:18px}
+.pbody{padding:20px;display:flex;flex-direction:column;gap:10px;overflow-y:auto}
+.pbody label{color:var(--sub);font-size:13px;margin-top:6px}
+#pava{display:flex;justify-content:center}
+.uname{text-align:center;color:var(--sub)}
+.colors{display:flex;gap:10px;flex-wrap:wrap}
+.sw{width:38px;height:38px;border-radius:50%;border:3px solid transparent}
+.sw.sel{border-color:#fff}
 </style>
 </head>
 <body>
@@ -50,21 +59,37 @@ input{width:100%;border:1px solid var(--line);background:var(--card);color:var(-
 </div>
 
 <div id="chats" class="screen">
-  <header><span id="me">Чаты</span><span class="sp"></span><button id="out">Выйти</button></header>
+  <header><span id="me">Чаты</span><span class="sp"></span><button id="pbtn">Профиль</button><button id="out">Выйти</button></header>
   <div class="srch"><input id="q" placeholder="Найти по имени пользователя и нажать Enter"></div>
   <div class="list" id="list"></div>
 </div>
 
 <div id="chat" class="screen">
-  <header><button id="back">← Назад</button><span id="who"></span></header>
+  <header><button id="back">←</button><div><div id="who"></div><div class="subline" id="sub"></div></div></header>
   <div id="msgs"></div>
   <div class="bar"><input id="t" placeholder="Сообщение" maxlength="1000" autocomplete="off"><button id="send">➤</button></div>
+</div>
+
+<div id="prof" class="screen">
+  <header><button id="pback">← Назад</button><span>Профиль</span></header>
+  <div class="pbody">
+    <div id="pava"></div>
+    <div class="uname" id="puname"></div>
+    <label>Имя</label>
+    <input id="pname" maxlength="30" placeholder="Как тебя называть">
+    <label>О себе</label>
+    <input id="pbio" maxlength="120" placeholder="Пару слов о себе">
+    <label>Цвет аватара</label>
+    <div class="colors" id="colors"></div>
+    <div class="err" id="perr"></div>
+    <button class="btn" id="psave">Сохранить</button>
+  </div>
 </div>
 
 <script type="module">
 import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import {getAuth,createUserWithEmailAndPassword,signInWithEmailAndPassword,onAuthStateChanged,signOut} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-import {getFirestore,doc,setDoc,collection,query,where,onSnapshot,addDoc,orderBy,limit,getDocs,serverTimestamp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import {getFirestore,doc,getDoc,setDoc,collection,query,where,onSnapshot,addDoc,orderBy,limit,getDocs,serverTimestamp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
 const app=initializeApp({
   apiKey:"AIzaSyCPBCcoxIzXKzXMjQrqypmnuOnJlnQBfRM",
@@ -76,10 +101,49 @@ const app=initializeApp({
 });
 const auth=getAuth(app),db=getFirestore(app);
 const $=id=>document.getElementById(id);
-const show=id=>{["auth","chats","chat"].forEach(s=>$(s).classList.toggle("on",s===id));};
-let me=null,unsubChats=null,unsubMsgs=null,reg=false,cur=null;
+const show=id=>{["auth","chats","chat","prof"].forEach(s=>$(s).classList.toggle("on",s===id));};
+const COLORS=["#2b7cff","#e5484d","#30a46c","#f5a524","#8e4ec6","#12a594","#e93d82","#6e56cf"];
+let me=null,unsubChats=null,unsubMsgs=null,reg=false,cur=null,chatItems=[],selColor=COLORS[0];
+const cache=new Map();
 
 if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
+
+async function getProfile(uid,force){
+  const c=cache.get(uid);
+  if(c&&!force&&Date.now()-c.t<60000)return c.p;
+  let p={username:"?",displayName:"?",bio:"",color:COLORS[0]};
+  try{
+    const s=await getDoc(doc(db,"users",uid));
+    if(s.exists()){
+      const d=s.data();
+      p={username:d.username||"?",displayName:d.displayName||d.username||"?",bio:d.bio||"",color:d.color||COLORS[0]};
+    }
+  }catch(e){}
+  cache.set(uid,{p,t:Date.now()});
+  return p;
+}
+
+function ava(name,color,size){
+  const a=document.createElement("div");a.className="ava";
+  a.style.background=color||COLORS[0];
+  if(size){a.style.width=a.style.height=size+"px";a.style.fontSize=Math.round(size*0.42)+"px";}
+  a.textContent=(Array.from(name||"?")[0]||"?").toUpperCase();
+  return a;
+}
+
+function row(name,sub,color,onClick){
+  const d=document.createElement("div");d.className="item";
+  const m=document.createElement("div");m.className="meta";
+  const n=document.createElement("div");n.className="nm";n.textContent=name;
+  const l=document.createElement("div");l.className="last";l.textContent=sub;
+  m.appendChild(n);m.appendChild(l);
+  d.appendChild(ava(name,color));d.appendChild(m);d.onclick=onClick;return d;
+}
+
+function hint(text){
+  const h=document.createElement("div");h.className="hint";h.textContent=text;
+  const list=$("list");list.textContent="";list.appendChild(h);
+}
 
 $("sw").onclick=()=>{reg=!reg;$("go").textContent=reg?"Создать аккаунт":"Войти";$("sw").textContent=reg?"Уже есть аккаунт? Войти":"Нет аккаунта? Зарегистрироваться";$("err").textContent="";};
 
@@ -92,7 +156,7 @@ $("go").onclick=async()=>{
   try{
     if(reg){
       const c=await createUserWithEmailAndPassword(auth,email,p);
-      await setDoc(doc(db,"users",c.user.uid),{username:u,uid:c.user.uid});
+      await setDoc(doc(db,"users",c.user.uid),{username:u,uid:c.user.uid,displayName:u,bio:"",color:COLORS[0]});
     }else{
       await signInWithEmailAndPassword(auth,email,p);
     }
@@ -105,56 +169,59 @@ $("go").onclick=async()=>{
 
 $("out").onclick=()=>signOut(auth);
 
-onAuthStateChanged(auth,u=>{
+async function renderChats(){
+  if($("q").value.trim())return;
+  const items=chatItems;
+  if(!items.length){hint("Чатов пока нет. Найди друга по имени пользователя выше.");return;}
+  const profs=await Promise.all(items.map(c=>getProfile(c.members.find(x=>x!==me.uid))));
+  if($("q").value.trim())return;
+  const list=$("list");list.textContent="";
+  items.forEach((c,i)=>{
+    const other=c.members.find(x=>x!==me.uid);
+    list.appendChild(row(profs[i].displayName,c.lastText||"",profs[i].color,()=>openChat(other)));
+  });
+}
+
+onAuthStateChanged(auth,async u=>{
   if(unsubChats){unsubChats();unsubChats=null;}
   if(unsubMsgs){unsubMsgs();unsubMsgs=null;}
   if(!u){me=null;show("auth");return;}
   me={uid:u.uid,username:(u.email||"").split("@")[0]};
   $("me").textContent="@"+me.username;
   show("chats");
+  getProfile(me.uid,true).then(p=>{if(me&&me.uid===u.uid)$("me").textContent=p.displayName;});
   unsubChats=onSnapshot(query(collection(db,"chats"),where("members","array-contains",me.uid)),snap=>{
-    const items=snap.docs.map(d=>({id:d.id,...d.data()}));
-    items.sort((a,b)=>(b.updatedAt?.toMillis?.()||0)-(a.updatedAt?.toMillis?.()||0));
-    const list=$("list");list.textContent="";
-    if(!items.length){const h=document.createElement("div");h.className="hint";h.textContent="Чатов пока нет. Найди друга по имени пользователя выше.";list.appendChild(h);return;}
-    items.forEach(c=>{
-      const other=c.members.find(x=>x!==me.uid);
-      list.appendChild(row((c.names&&c.names[other])||"?",c.lastText||"",()=>openChat(other,(c.names&&c.names[other])||"?")));
-    });
+    chatItems=snap.docs.map(d=>({id:d.id,...d.data()}));
+    chatItems.sort((a,b)=>(b.updatedAt?.toMillis?.()||0)-(a.updatedAt?.toMillis?.()||0));
+    renderChats();
   });
 });
 
-function row(name,sub,onClick){
-  const d=document.createElement("div");d.className="item";
-  const a=document.createElement("div");a.className="ava";a.textContent=(name[0]||"?").toUpperCase();
-  const m=document.createElement("div");m.className="meta";
-  const n=document.createElement("div");n.className="nm";n.textContent=name;
-  const l=document.createElement("div");l.className="last";l.textContent=sub;
-  m.appendChild(n);m.appendChild(l);d.appendChild(a);d.appendChild(m);d.onclick=onClick;return d;
-}
-
+$("q").addEventListener("input",()=>{if(!$("q").value.trim())renderChats();});
 $("q").addEventListener("keydown",async e=>{
   if(e.key!=="Enter")return;
   const v=$("q").value.trim().toLowerCase().replace(/^@/,"");
-  if(!v)return;
-  const list=$("list");list.textContent="";
+  if(!v){renderChats();return;}
   try{
     const r=await getDocs(query(collection(db,"users"),where("username","==",v)));
     const found=r.docs.map(d=>d.data()).filter(x=>x.uid!==me.uid);
-    if(!found.length){const h=document.createElement("div");h.className="hint";h.textContent="Никого не нашёл. Проверь имя.";list.appendChild(h);return;}
-    found.forEach(x=>list.appendChild(row(x.username,"Нажми, чтобы написать",()=>{$("q").value="";openChat(x.uid,x.username);})));
-  }catch(err){const h=document.createElement("div");h.className="hint";h.textContent="Ошибка поиска: "+(err.code||"");list.appendChild(h);}
+    if(!found.length){hint("Никого не нашёл. Проверь имя.");return;}
+    const list=$("list");list.textContent="";
+    found.forEach(x=>list.appendChild(row(x.displayName||x.username,"@"+x.username,x.color,()=>{$("q").value="";openChat(x.uid);})));
+  }catch(err){hint("Ошибка поиска: "+(err.code||""));}
 });
 
-async function openChat(otherUid,otherName){
+async function openChat(otherUid){
   const id=[me.uid,otherUid].sort().join("_");
-  cur={id,otherUid,otherName};
-  $("who").textContent=otherName;
+  const p=await getProfile(otherUid);
+  cur={id,otherUid,name:p.displayName};
+  $("who").textContent=p.displayName;
+  $("sub").textContent=p.bio?("@"+p.username+" · "+p.bio):("@"+p.username);
   $("msgs").textContent="";
   show("chat");
   try{
-    await setDoc(doc(db,"chats",id),{members:[me.uid,otherUid],names:{[me.uid]:me.username,[otherUid]:otherName}},{merge:true});
-  }catch(e){$("who").textContent=otherName+" (ошибка доступа)";return;}
+    await setDoc(doc(db,"chats",id),{members:[me.uid,otherUid],names:{[me.uid]:me.username,[otherUid]:p.username}},{merge:true});
+  }catch(e){$("sub").textContent="ошибка доступа";return;}
   if(unsubMsgs)unsubMsgs();
   unsubMsgs=onSnapshot(query(collection(db,"chats",id,"messages"),orderBy("ts"),limit(200)),snap=>{
     const box=$("msgs");box.textContent="";
@@ -166,7 +233,7 @@ async function openChat(otherUid,otherName){
   });
 }
 
-$("back").onclick=()=>{if(unsubMsgs){unsubMsgs();unsubMsgs=null;}cur=null;show("chats");};
+$("back").onclick=()=>{if(unsubMsgs){unsubMsgs();unsubMsgs=null;}cur=null;show("chats");renderChats();};
 
 async function send(){
   const v=$("t").value.trim();
@@ -175,10 +242,51 @@ async function send(){
   try{
     await addDoc(collection(db,"chats",cur.id,"messages"),{from:me.uid,text:v,ts:serverTimestamp()});
     await setDoc(doc(db,"chats",cur.id),{lastText:v,updatedAt:serverTimestamp()},{merge:true});
-  }catch(e){$("who").textContent=cur.otherName+" (не отправилось)";}
+  }catch(e){$("sub").textContent="не отправилось";}
 }
 $("send").onclick=send;
 $("t").addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();send();}});
+
+/* ---------- Профиль ---------- */
+function drawPreview(){
+  const box=$("pava");box.textContent="";
+  box.appendChild(ava($("pname").value.trim()||me.username,selColor,88));
+}
+function drawColors(){
+  const box=$("colors");box.textContent="";
+  COLORS.forEach(c=>{
+    const b=document.createElement("button");
+    b.className="sw"+(c===selColor?" sel":"");b.style.background=c;
+    b.onclick=()=>{selColor=c;drawColors();drawPreview();};
+    box.appendChild(b);
+  });
+}
+$("pbtn").onclick=async()=>{
+  const p=await getProfile(me.uid,true);
+  $("puname").textContent="@"+me.username;
+  $("pname").value=p.displayName;
+  $("pbio").value=p.bio;
+  selColor=p.color;
+  $("perr").textContent="";$("perr").className="err";
+  drawColors();drawPreview();
+  show("prof");
+};
+$("pname").addEventListener("input",drawPreview);
+$("pback").onclick=()=>{show("chats");};
+$("psave").onclick=async()=>{
+  const name=$("pname").value.trim()||me.username;
+  const bio=$("pbio").value.trim();
+  $("psave").disabled=true;
+  try{
+    await setDoc(doc(db,"users",me.uid),{displayName:name,bio:bio,color:selColor},{merge:true});
+    cache.set(me.uid,{p:{username:me.username,displayName:name,bio:bio,color:selColor},t:Date.now()});
+    $("me").textContent=name;
+    $("perr").className="err ok";$("perr").textContent="Сохранено ✓";
+  }catch(e){
+    $("perr").className="err";$("perr").textContent="Не получилось сохранить: "+(e.code||"");
+  }
+  $("psave").disabled=false;
+};
 </script>
 </body>
-</html>
+  </html>
