@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f1115">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.svg">
+<title>MyMessenger</title>
+<style>
+:root{--bg:#0f1115;--card:#1a1d23;--line:#272b33;--text:#f2f3f5;--sub:#8b909a;--acc:#2b7cff}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0;background:var(--bg);color:var(--text);font-family:-apple-system,"Segoe UI",Roboto,sans-serif}
+body{padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+.screen{display:none;height:100%;flex-direction:column}
+.screen.on{display:flex}
+header{padding:14px 16px;background:var(--card);border-bottom:1px solid var(--line);display:flex;align-items:center;gap:10px;font-weight:700;font-size:18px}
+header .sp{flex:1}
+header button{background:none;border:0;color:var(--acc);font-size:15px;padding:4px}
+input{width:100%;border:1px solid var(--line);background:var(--card);color:var(--text);border-radius:12px;padding:12px 14px;font-size:16px;outline:none}
+.btn{width:100%;border:0;background:var(--acc);color:#fff;border-radius:12px;padding:13px;font-size:16px;font-weight:600}
+.link{background:none;border:0;color:var(--acc);font-size:15px;margin-top:6px}
+#auth{justify-content:center;padding:24px;gap:12px}
+#auth h1{margin:0 0 8px;text-align:center}
+.err{color:#ff6b6b;font-size:14px;min-height:18px;text-align:center}
+.list{flex:1;overflow-y:auto}
+.item{padding:12px 16px;border-bottom:1px solid var(--line);display:flex;gap:12px;align-items:center}
+.ava{width:46px;height:46px;border-radius:50%;background:var(--acc);display:flex;align-items:center;justify-content:center;font-weight:700;font-size:19px;flex:none}
+.meta{min-width:0}
+.nm{font-weight:600}
+.last{color:var(--sub);font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.srch{padding:10px 12px}
+.hint{color:var(--sub);text-align:center;padding:20px;font-size:14px}
+#msgs{flex:1;overflow-y:auto;padding:12px;display:flex;flex-direction:column;gap:6px}
+.m{max-width:80%;padding:8px 12px;border-radius:16px;background:var(--card);align-self:flex-start;overflow-wrap:anywhere}
+.m.me{align-self:flex-end;background:var(--acc)}
+.bar{display:flex;gap:8px;padding:10px;background:var(--card);border-top:1px solid var(--line)}
+.bar button{border:0;background:var(--acc);color:#fff;border-radius:12px;padding:0 18px;font-size:18px}
+</style>
+</head>
+<body>
+
+<div id="auth" class="screen on">
+  <h1>💬 MyMessenger</h1>
+  <input id="u" placeholder="Имя пользователя (a-z, 0-9, _)" autocapitalize="none" autocomplete="username">
+  <input id="p" type="password" placeholder="Пароль (мин. 6 символов)" autocomplete="current-password">
+  <div class="err" id="err"></div>
+  <button class="btn" id="go">Войти</button>
+  <button class="link" id="sw">Нет аккаунта? Зарегистрироваться</button>
+</div>
+
+<div id="chats" class="screen">
+  <header><span id="me">Чаты</span><span class="sp"></span><button id="out">Выйти</button></header>
+  <div class="srch"><input id="q" placeholder="Найти по имени пользователя и нажать Enter"></div>
+  <div class="list" id="list"></div>
+</div>
+
+<div id="chat" class="screen">
+  <header><button id="back">← Назад</button><span id="who"></span></header>
+  <div id="msgs"></div>
+  <div class="bar"><input id="t" placeholder="Сообщение" maxlength="1000" autocomplete="off"><button id="send">➤</button></div>
+</div>
+
+<script type="module">
+import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import {getAuth,createUserWithEmailAndPassword,signInWithEmailAndPassword,onAuthStateChanged,signOut} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import {getFirestore,doc,setDoc,collection,query,where,onSnapshot,addDoc,orderBy,limit,getDocs,serverTimestamp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+const app=initializeApp({
+  apiKey:"AIzaSyCPBCcoxIzXKzXMjQrqypmnuOnJlnQBfRM",
+  authDomain:"mymessenger-43e67.firebaseapp.com",
+  projectId:"mymessenger-43e67",
+  storageBucket:"mymessenger-43e67.firebasestorage.app",
+  messagingSenderId:"1069679763173",
+  appId:"1:1069679763173:web:9bf96130abda64d9a93e0c"
+});
+const auth=getAuth(app),db=getFirestore(app);
+const $=id=>document.getElementById(id);
+const show=id=>{["auth","chats","chat"].forEach(s=>$(s).classList.toggle("on",s===id));};
+let me=null,unsubChats=null,unsubMsgs=null,reg=false,cur=null;
+
+if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
+
+$("sw").onclick=()=>{reg=!reg;$("go").textContent=reg?"Создать аккаунт":"Войти";$("sw").textContent=reg?"Уже есть аккаунт? Войти":"Нет аккаунта? Зарегистрироваться";$("err").textContent="";};
+
+$("go").onclick=async()=>{
+  const u=$("u").value.trim().toLowerCase(),p=$("p").value;
+  if(!/^[a-z0-9_]{3,20}$/.test(u)){$("err").textContent="Имя: 3-20 символов, только a-z, 0-9 и _";return;}
+  if(p.length<6){$("err").textContent="Пароль минимум 6 символов";return;}
+  $("err").textContent="";$("go").disabled=true;
+  const email=u+"@mymessenger.app";
+  try{
+    if(reg){
+      const c=await createUserWithEmailAndPassword(auth,email,p);
+      await setDoc(doc(db,"users",c.user.uid),{username:u,uid:c.user.uid});
+    }else{
+      await signInWithEmailAndPassword(auth,email,p);
+    }
+  }catch(e){
+    const m={"auth/email-already-in-use":"Такое имя уже занято","auth/invalid-credential":"Неверное имя или пароль","auth/user-not-found":"Такого пользователя нет","auth/wrong-password":"Неверный пароль","auth/operation-not-allowed":"В Firebase не включён вход по Email/Password","auth/network-request-failed":"Нет сети, проверь VPN"};
+    $("err").textContent=m[e.code]||("Ошибка: "+e.code);
+  }
+  $("go").disabled=false;
+};
+
+$("out").onclick=()=>signOut(auth);
+
+onAuthStateChanged(auth,u=>{
+  if(unsubChats){unsubChats();unsubChats=null;}
+  if(unsubMsgs){unsubMsgs();unsubMsgs=null;}
+  if(!u){me=null;show("auth");return;}
+  me={uid:u.uid,username:(u.email||"").split("@")[0]};
+  $("me").textContent="@"+me.username;
+  show("chats");
+  unsubChats=onSnapshot(query(collection(db,"chats"),where("members","array-contains",me.uid)),snap=>{
+    const items=snap.docs.map(d=>({id:d.id,...d.data()}));
+    items.sort((a,b)=>(b.updatedAt?.toMillis?.()||0)-(a.updatedAt?.toMillis?.()||0));
+    const list=$("list");list.textContent="";
+    if(!items.length){const h=document.createElement("div");h.className="hint";h.textContent="Чатов пока нет. Найди друга по имени пользователя выше.";list.appendChild(h);return;}
+    items.forEach(c=>{
+      const other=c.members.find(x=>x!==me.uid);
+      list.appendChild(row((c.names&&c.names[other])||"?",c.lastText||"",()=>openChat(other,(c.names&&c.names[other])||"?")));
+    });
+  });
+});
+
+function row(name,sub,onClick){
+  const d=document.createElement("div");d.className="item";
+  const a=document.createElement("div");a.className="ava";a.textContent=(name[0]||"?").toUpperCase();
+  const m=document.createElement("div");m.className="meta";
+  const n=document.createElement("div");n.className="nm";n.textContent=name;
+  const l=document.createElement("div");l.className="last";l.textContent=sub;
+  m.appendChild(n);m.appendChild(l);d.appendChild(a);d.appendChild(m);d.onclick=onClick;return d;
+}
+
+$("q").addEventListener("keydown",async e=>{
+  if(e.key!=="Enter")return;
+  const v=$("q").value.trim().toLowerCase().replace(/^@/,"");
+  if(!v)return;
+  const list=$("list");list.textContent="";
+  try{
+    const r=await getDocs(query(collection(db,"users"),where("username","==",v)));
+    const found=r.docs.map(d=>d.data()).filter(x=>x.uid!==me.uid);
+    if(!found.length){const h=document.createElement("div");h.className="hint";h.textContent="Никого не нашёл. Проверь имя.";list.appendChild(h);return;}
+    found.forEach(x=>list.appendChild(row(x.username,"Нажми, чтобы написать",()=>{$("q").value="";openChat(x.uid,x.username);})));
+  }catch(err){const h=document.createElement("div");h.className="hint";h.textContent="Ошибка поиска: "+(err.code||"");list.appendChild(h);}
+});
+
+async function openChat(otherUid,otherName){
+  const id=[me.uid,otherUid].sort().join("_");
+  cur={id,otherUid,otherName};
+  $("who").textContent=otherName;
+  $("msgs").textContent="";
+  show("chat");
+  try{
+    await setDoc(doc(db,"chats",id),{members:[me.uid,otherUid],names:{[me.uid]:me.username,[otherUid]:otherName}},{merge:true});
+  }catch(e){$("who").textContent=otherName+" (ошибка доступа)";return;}
+  if(unsubMsgs)unsubMsgs();
+  unsubMsgs=onSnapshot(query(collection(db,"chats",id,"messages"),orderBy("ts"),limit(200)),snap=>{
+    const box=$("msgs");box.textContent="";
+    snap.docs.forEach(d=>{
+      const m=d.data();const el=document.createElement("div");
+      el.className="m"+(m.from===me.uid?" me":"");el.textContent=m.text||"";box.appendChild(el);
+    });
+    box.scrollTop=box.scrollHeight;
+  });
+}
+
+$("back").onclick=()=>{if(unsubMsgs){unsubMsgs();unsubMsgs=null;}cur=null;show("chats");};
+
+async function send(){
+  const v=$("t").value.trim();
+  if(!v||!cur)return;
+  $("t").value="";
+  try{
+    await addDoc(collection(db,"chats",cur.id,"messages"),{from:me.uid,text:v,ts:serverTimestamp()});
+    await setDoc(doc(db,"chats",cur.id),{lastText:v,updatedAt:serverTimestamp()},{merge:true});
+  }catch(e){$("who").textContent=cur.otherName+" (не отправилось)";}
+}
+$("send").onclick=send;
+$("t").addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();send();}});
+</script>
+</body>
+</html>
