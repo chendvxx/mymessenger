@@ -1,0 +1,38 @@
+html header{min-height:56px;font-size:17px;justify-content:flex-start}
+html #chats>header,html #set>header{justify-content:center}
+html #chat>header{gap:12px}
+html .item{border-bottom:0;position:relative;padding:10px 16px;gap:14px}
+html .item::after{content:"";position:absolute;left:84px;right:0;bottom:0;border-bottom:1px solid var(--line)}
+html .item .ava{width:54px;height:54px;font-size:22px}
+html .nm{font-size:16px}
+html .last{margin-top:2px}
+html .m{border-radius:18px 18px 18px 6px;max-width:78%;padding:8px 13px}
+html .m.me{border-radius:18px 18px 6px 18px}
+html .bar{background:transparent;border:0;padding:8px 10px}
+html .bar input{border-radius:22px;padding:11px 16px}
+html .bar button{width:44px;height:44px;border-radius:50%;padding:0;flex:none}
+html #srch input{border-radius:12px;background:color-mix(in srgb,var(--text) 8%,var(--bg));border:0}
+html .mrow{background:var(--card);border:0;border-top:1px solid var(--line);padding:15px 16px}
+html .mcard+.mrow{border-top:0;border-radius:14px 14px 0 0}
+html .mrow:last-of-type{border-radius:0 0 14px 14px}
+html .mcard{flex-direction:column;text-align:center;padding:6px 0 18px}
+
+html[data-glass] body{background:radial-gradient(70% 45% at 10% 8%,#3a7bff99,transparent 62%),radial-gradient(60% 45% at 95% 32%,#c15bff80,transparent 62%),radial-gradient(70% 50% at 35% 100%,#00d2c480,transparent 62%),var(--bg);background-attachment:fixed}
+html[data-glass] header,html[data-glass] .bar input,html[data-glass] .pill,html[data-glass] #sbtn,html[data-glass] .mrow,html[data-glass] .prow,html[data-glass] .seg,html[data-glass] .btn2,html[data-glass] #srch input,html[data-glass] #pad button{
+  background:color-mix(in srgb,var(--card) 42%,transparent);
+  -webkit-backdrop-filter:blur(22px) saturate(1.8);backdrop-filter:blur(22px) saturate(1.8);
+  border:1px solid rgba(255,255,255,.22);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.4),0 8px 28px rgba(0,0,0,.16)}
+html[data-glass] .m:not(.me){
+  background:color-mix(in srgb,var(--card) 50%,transparent);
+  -webkit-backdrop-filter:blur(20px) saturate(1.6);backdrop-filter:blur(20px) saturate(1.6);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.35)}
+html[data-glass] .m.me{
+  background:linear-gradient(135deg,color-mix(in srgb,var(--acc) 85%,#fff),var(--acc));
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.45),0 6px 18px color-mix(in srgb,var(--acc) 35%,transparent)}
+html[data-glass] header{border-radius:0 0 24px 24px;border-top:0}
+html[data-glass] .pill{border-radius:36px}
+html[data-glass] .tab.on{background:rgba(255,255,255,.22);box-shadow:inset 0 1px 0 rgba(255,255,255,.5)}
+html[data-glass] .seg.on{background:color-mix(in srgb,var(--acc) 75%,transparent)}
+html[data-glass] .item .ava{box-shadow:inset 0 1px 0 rgba(255,255,255,.5),0 4px 14px rgba(0,0,0,.2)}
+html[data-glass] #lock{background:rgba(0,0,0,.35);-webkit-backdrop-filter:blur(30px);backdrop-filter:blur(30px)}
